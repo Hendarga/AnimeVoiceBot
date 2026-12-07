@@ -17,8 +17,6 @@ logger = logging.getLogger("anime-tts")
 SILERO_V4_URL = "https://models.silero.ai/models/tts/ru/v4_ru.pt"
 
 _WORD_REPLACEMENTS = {
-    "titanforge": "титан фордж",
-    "titan forge": "титан фордж",
     "discord": "дискорд",
     "minecraft": "майнкрафт",
     "rpg": "эр пэ гэ",
@@ -200,31 +198,30 @@ class LocalAnimeTTS:
 
         if rvc_enabled:
             rvc_dir = self.models_dir / "rvc"
-            if rvc_pth_path:
+            if not rvc_pth_path:
+                logger.warning("RVC включён, но RVC_MODEL_PATH не задан — RVC пропущен.")
+            else:
                 pth = Path(rvc_pth_path)
                 idx = Path(rvc_index_path) if rvc_index_path else None
-            else:
-                pth = rvc_dir / "saya_ru" / "ru-saya" / "ru-saya-1000.pth"
-                idx = Path(rvc_index_path) if rvc_index_path else None
-            vec = rvc_dir / "vec-768-layer-12.onnx"
-            rmvpe = rvc_dir / "rmvpe.onnx"
-            if pth.exists() and vec.exists() and rmvpe.exists():
-                self.rvc = RaidenRVCConverter(
-                    pth,
-                    vec,
-                    rmvpe,
-                    use_dml=rvc_use_dml,
-                    index_path=idx if (idx and idx.exists()) else None,
-                    index_rate=rvc_index_rate,
-                )
-                # Прогрев DirectML шейдеров при старте
-                try:
-                    dummy = warm_wav if (warm_wav is not None and len(warm_wav) > 0) else np.zeros(int(0.6 * self.sample_rate), dtype=np.float32)
-                    self.rvc.convert(dummy, input_sr=self.sample_rate, output_sr=self.sample_rate)
-                except Exception:
-                    pass
-            else:
-                logger.warning("RVC-файлы не найдены в %s — используем только Silero.", rvc_dir)
+                vec = rvc_dir / "vec-768-layer-12.onnx"
+                rmvpe = rvc_dir / "rmvpe.onnx"
+                if pth.exists() and vec.exists() and rmvpe.exists():
+                    self.rvc = RaidenRVCConverter(
+                        pth,
+                        vec,
+                        rmvpe,
+                        use_dml=rvc_use_dml,
+                        index_path=idx if (idx and idx.exists()) else None,
+                        index_rate=rvc_index_rate,
+                    )
+                    # Прогрев DirectML шейдеров при старте
+                    try:
+                        dummy = warm_wav if (warm_wav is not None and len(warm_wav) > 0) else np.zeros(int(0.6 * self.sample_rate), dtype=np.float32)
+                        self.rvc.convert(dummy, input_sr=self.sample_rate, output_sr=self.sample_rate)
+                    except Exception:
+                        pass
+                else:
+                    logger.warning("RVC-файлы не найдены в %s — используем только Silero.", rvc_dir)
 
         logger.info(
             "Голосовой движок готов! База: %s | RVC: %s (f0_shift=%+.1f)",

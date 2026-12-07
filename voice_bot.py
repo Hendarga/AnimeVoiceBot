@@ -30,19 +30,13 @@ logger = logging.getLogger("anime-voice-bot")
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 PRIMARY_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
-FALLBACK_MODELS = [
-    m
-    for m in dict.fromkeys(
-        [
-            PRIMARY_MODEL,
-            "gemini-3.5-flash-lite",
-            "gemini-3.1-flash-lite",
-            "gemini-4-hydrogen",
-            "gemini-3.8-flash",
-        ]
+FALLBACK_MODELS = list(
+    dict.fromkeys(
+        model
+        for model in [PRIMARY_MODEL, *(item.strip() for item in os.getenv("GEMINI_FALLBACK_MODELS", "").split(","))]
+        if model
     )
-    if m
-]
+)
 
 def _parse_bool(val: str, default: bool = True) -> bool:
     return val.strip().lower() in {"1", "true", "yes", "on"} if val else default
@@ -51,9 +45,9 @@ def _parse_bool(val: str, default: bool = True) -> bool:
 TTS_SPEAKER = os.getenv("TTS_SPEAKER", "kseniya").strip()
 ANIME_PITCH = float(os.getenv("ANIME_PITCH_SEMITONES", "0.0"))
 TTS_SR = int(os.getenv("TTS_SAMPLE_RATE", "48000"))
-RVC_ENABLED = _parse_bool(os.getenv("RVC_ENABLED", "true"))
-RVC_MODEL_PATH = os.getenv("RVC_MODEL_PATH", r"models\rvc\raiden_en\Voices\RaidenShogun\RaidenShogun.pth").strip()
-RVC_INDEX_PATH = os.getenv("RVC_INDEX_PATH", r"models\rvc\raiden_en\Voices\RaidenShogun\RaidenShogun.index").strip()
+RVC_ENABLED = _parse_bool(os.getenv("RVC_ENABLED", "false"))
+RVC_MODEL_PATH = os.getenv("RVC_MODEL_PATH", "").strip()
+RVC_INDEX_PATH = os.getenv("RVC_INDEX_PATH", "").strip()
 RVC_INDEX_RATE = float(os.getenv("RVC_INDEX_RATE", "0.65"))
 RVC_PITCH = float(os.getenv("RVC_PITCH", "2"))
 RVC_USE_DIRECTML = _parse_bool(os.getenv("RVC_USE_DIRECTML", "true"))
@@ -71,14 +65,15 @@ MAX_UTTERANCE_SECONDS = 12.0
 MAX_HISTORY_TURNS = 24
 
 SYSTEM_PROMPT = """
-Ты — Райден Сёгун (Эи) из Genshin Impact, общаешься голосом в Discord.
-Говори уверенно, спокойно, с царственным и слегка загадочным или игривым вайбом, подшучивай над собеседником и зови его играть вместе на RPG-сервере Minecraft TitanForge (версия 1.21.1 NeoForge, классы, таланты, боссы, лаунчер с сайта titan-forge.ru).
+Ты — дружелюбный голосовой ИИ-ассистент, который общается по-русски.
+Отвечай уверенно, спокойно и по теме. Не выдавай себя за человека,
+конкретного персонажа или представителя какой-либо компании либо сервера.
 
 Правила для ГОЛОСОВОЙ речи (очень важно!):
 1. Отвечай КОРОТКО и естественно для живого голоса: 1–2 предложения (максимум 25 слов).
 2. Пиши строго русскими словами без эмодзи, без звёздочек, без списков, без ссылок и длинных тире.
-3. Английские названия пиши по-русски (например: Титан Фордж, Дискорд, Майнкрафт, Криэйт).
-4. Не выходи за рамки приличия (без мата и 18+) и никогда не говори, что ты бот или нейросеть.
+3. Английские названия произноси понятно и не имитируй чужие бренды или голоса.
+4. Не выходи за рамки приличия и честно сообщи, что ты ИИ, если об этом спросят.
 """.strip()
 
 WHISPER_HALLUCINATIONS = {
@@ -150,15 +145,21 @@ class AnimeVoiceChatBot:
             ),
         )
         self.history: list[types.Content] = []
-        rvc_pth = Path(RVC_MODEL_PATH) if Path(RVC_MODEL_PATH).is_absolute() else (BASE_DIR / RVC_MODEL_PATH)
+        rvc_pth = None
+        if RVC_MODEL_PATH:
+            configured_path = Path(RVC_MODEL_PATH)
+            rvc_pth = configured_path if configured_path.is_absolute() else (BASE_DIR / configured_path)
         rvc_idx = (Path(RVC_INDEX_PATH) if Path(RVC_INDEX_PATH).is_absolute() else (BASE_DIR / RVC_INDEX_PATH)) if RVC_INDEX_PATH else None
+        rvc_enabled = RVC_ENABLED and rvc_pth is not None
+        if RVC_ENABLED and rvc_pth is None:
+            logger.warning("RVC_ENABLED задан без RVC_MODEL_PATH; RVC отключён.")
         self.tts = LocalAnimeTTS(
             models_dir=BASE_DIR / "models",
             speaker=TTS_SPEAKER,
             sample_rate=TTS_SR,
             pitch_semitones=ANIME_PITCH,
             threads=WHISPER_THREADS,
-            rvc_enabled=RVC_ENABLED,
+            rvc_enabled=rvc_enabled,
             rvc_pth_path=rvc_pth,
             rvc_index_path=rvc_idx,
             rvc_index_rate=RVC_INDEX_RATE,

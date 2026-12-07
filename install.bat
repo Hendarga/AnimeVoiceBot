@@ -19,8 +19,15 @@ echo [2/4] Обновляю pip и устанавливаю зависимост
 ".venv\Scripts\python.exe" -m pip install --upgrade pip
 ".venv\Scripts\python.exe" -m pip install -r requirements.txt
 
-echo [3/4] Скачиваю локальные модели голоса и распознавания речи...
+echo [3/4] Настраиваю локальные модели. Для Silero потребуется подтвердить условия лицензии...
 ".venv\Scripts\python.exe" setup_models.py
+if errorlevel 1 (
+    echo.
+    echo [ОШИБКА] Установка моделей отменена или завершилась с ошибкой.
+    echo Проверьте лицензии моделей и повторите setup_models.py при наличии необходимых прав.
+    pause
+    exit /b 1
+)
 
 if not exist ".env" (
     copy ".env.example" ".env" >nul

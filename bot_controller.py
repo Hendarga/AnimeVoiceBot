@@ -1,4 +1,4 @@
-"""Core Discord Selfbot Controller: VC audio RX/TX, VC text chat, barge-in, TitanForge promo, and DM invite."""
+"""Experimental voice assistant controller with optional Discord, audio, and admin integrations."""
 
 from __future__ import annotations
 
@@ -52,20 +52,19 @@ JOIN_INTENT_RE = re.compile(
 
 PERSONA_PRESETS: dict[str, dict[str, str]] = {
     "anime_girl": {
-        "label": "Живая аниме-тян (геймерша)",
+        "label": "Дружелюбная аниме-персона",
         "prompt": (
-            "Ты — общительная русская аниме-девушка геймерша в голосовом канале Discord на сервере minecraft.ru. "
-            "Ты ведёшь себя как реальный живой человек: болтаешь на равных, шутишь, реагируешь на интонацию, "
-            "ненавязчиво хвалишь и зовёшь людей играть вместе на ваш любимый RPG-сервер TitanForge "
-            "(версия 1.21.1 NeoForge, крутые классы, таланты, боссы, данжи, лаунчер качается на сайте титан-фордж точка ру)."
+            "Ты — дружелюбная вымышленная аниме-персона, которая общается по-русски в голосовом канале. "
+            "Отвечай естественно, доброжелательно и по теме разговора. Не выдавай себя за реального человека "
+            "или представителя какой-либо компании, игры либо сервера."
         ),
     },
     "raiden": {
-        "label": "Райден Сёгун (Эи)",
+        "label": "Спокойная фэнтези-персона",
         "prompt": (
-            "Ты — Райден Сёгун (Эи) из Genshin Impact, сидишь в голосовом канале Discord на сервере minecraft.ru. "
-            "Говори уверенно, спокойно, с царственным и слегка игривым вайбом, общайся с людьми по-человечески, "
-            "подшучивай и зови играть на RPG-сервер TitanForge (1.21.1 NeoForge, классы, таланты, боссы, сайт титан-фордж точка ру)."
+            "Ты — спокойная вымышленная фэнтези-персона, которая общается по-русски в голосовом канале. "
+            "Говори уверенно и доброжелательно, не выдавай себя за реального человека или существующего персонажа "
+            "и не заявляй о связи с какой-либо компанией, игрой либо сервером."
         ),
     },
 }
@@ -74,25 +73,25 @@ DEFAULT_SPEECH_RULES = """
 Правила ЖИВОЙ ГОЛОСОВОЙ речи (строго соблюдай):
 1. Отвечай коротко и естественно: 1-2 предложения (максимум 25 слов), как реальный человек в голосовом чате.
 2. Пиши строго русскими словами, без эмодзи, без звёздочек, без списков, без markdown и длинных тире.
-3. Английские названия пиши русскими буквами (Титан Фордж, Майнкрафт, Дискорд, Нео Фордж).
-4. Никогда не говори и не намекай, что ты бот, нейросеть или ИИ.
-5. Если твою прошлую реплику пометили как перебитую, отреагируй естественно (типа «ой, да, слушаю» или сразу ответь по новой теме).
-6. Если собеседник спрашивает как зайти на сервер, где скачать, просит ссылку/айпи/дс — обязательно добавь в самый конец ответа скрытый тег [[DM_INVITE]] и устно скажи что сейчас скинешь ссылку в личку.
+3. Английские названия произноси понятно, не имитируя конкретный бренд или персонажа.
+4. Не утверждай, что являешься человеком; по прямому вопросу честно сообщи, что ты ИИ-ассистент.
+5. Если твою прошлую реплику пометили как перебитую, выслушай собеседника и ответь по новой теме.
+6. Не отправляй личные сообщения и ссылки без явного запроса пользователя и включённой настройки автоответа.
 """.strip()
 
 
 @dataclass
 class RuntimeConfig:
-    target_channel_id: str = "1288259949763498155"
-    invite_link: str = "https://discord.gg/bdwfGMmru"
+    target_channel_id: str = ""
+    invite_link: str = ""
     persona_mode: str = "anime_girl"
     custom_prompt: str = PERSONA_PRESETS["anime_girl"]["prompt"]
-    auto_join_vc: bool = True
+    auto_join_vc: bool = False
     reply_vc_text_chat: bool = True
-    promo_enabled: bool = True
+    promo_enabled: bool = False
     promo_interval_sec: int = 180
-    greet_on_join: bool = True
-    auto_dm_invite: bool = True
+    greet_on_join: bool = False
+    auto_dm_invite: bool = False
     dm_cooldown_hours: int = 24
     rvc_pitch: float = 0.0
     tts_speaker: str = "kseniya"
@@ -169,19 +168,8 @@ class BotController:
         self.user_token = os.getenv("USER_TOKEN", "").strip()
         self.gemini_api_key = os.getenv("GEMINI_API_KEY", "").strip()
         primary_model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
-        self.fallback_models = [
-            m
-            for m in dict.fromkeys(
-                [
-                    primary_model,
-                    "gemini-3.5-flash-lite",
-                    "gemini-3.1-flash-lite",
-                    "gemini-4-hydrogen",
-                    "gemini-3.8-flash",
-                ]
-            )
-            if m
-        ]
+        fallback_models = [m.strip() for m in os.getenv("GEMINI_FALLBACK_MODELS", "").split(",") if m.strip()]
+        self.fallback_models = list(dict.fromkeys([m for m in [primary_model, *fallback_models] if m]))
 
         # Logs & Events for Admin UI
         self.logs: deque[dict[str, Any]] = deque(maxlen=350)
@@ -273,8 +261,15 @@ class BotController:
                 )
 
             self.models_status = "Загружаю Silero + RVC ONNX DirectML..."
-            rvc_model_rel = os.getenv("RVC_MODEL_PATH", r"models\rvc\saya_ru\ru-saya\ru-saya-1000.pth").strip()
-            rvc_pth = Path(rvc_model_rel) if Path(rvc_model_rel).is_absolute() else (BASE_DIR / rvc_model_rel)
+            rvc_model_rel = os.getenv("RVC_MODEL_PATH", "").strip()
+            rvc_enabled = os.getenv("RVC_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+            rvc_pth = None
+            if rvc_model_rel:
+                configured_path = Path(rvc_model_rel)
+                rvc_pth = configured_path if configured_path.is_absolute() else (BASE_DIR / configured_path)
+            elif rvc_enabled:
+                logger.warning("RVC_ENABLED задан без RVC_MODEL_PATH; RVC отключён.")
+                rvc_enabled = False
             threads = int(os.getenv("WHISPER_THREADS", "8"))
 
             self.tts = LocalAnimeTTS(
@@ -282,7 +277,7 @@ class BotController:
                 speaker=self.cfg.tts_speaker,
                 sample_rate=48000,
                 threads=threads,
-                rvc_enabled=True,
+                rvc_enabled=rvc_enabled,
                 rvc_pth_path=rvc_pth,
                 rvc_index_path=None,
                 rvc_index_rate=0.0,
@@ -538,7 +533,11 @@ class BotController:
 
     async def _send_dm_invite_coro(self, user_id: int, display_name: str, reason: str) -> None:
         client = self._discord_client
-        if client is None:
+        invite = self.cfg.invite_link.strip()
+        if client is None or not invite:
+            if not invite:
+                logger.warning("ЛС-инвайт пропущен: сначала настройте invite_link.")
+                self.push_event("system", "ЛС", "Инвайт не отправлен: ссылка не настроена.")
             return
         try:
             user = client.get_user(user_id) or await client.fetch_user(user_id)
@@ -547,11 +546,10 @@ class BotController:
             dm = user.dm_channel or await user.create_dm()
             async with dm.typing():
                 await asyncio.sleep(random.uniform(1.6, 3.4))
-            invite = self.cfg.invite_link.strip()
             variants = [
-                f"привет! вот инвайт к нам на TitanForge: {invite} — заходи, поиграем вместе)",
-                f"лови ссылку на наш сервер TitanForge: {invite} , там в каналах и лаунчер, и как зайти!",
-                f"держи дискорд TitanForge: {invite} , залетай туда, я тебе всё там покажу",
+                f"Привет! Вот ссылка, которую ты просил: {invite}",
+                f"Держи запрошенную ссылку: {invite}",
+                f"Вот ссылка: {invite}",
             ]
             msg_text = random.choice(variants)
             await dm.send(msg_text)
@@ -643,8 +641,8 @@ class BotController:
     def _promo_worker(self, epoch: int) -> None:
         self.bot_state = "Думаю"
         prompt = (
-            "[Системная подсказка: в голосовом канале сейчас тишина. Вбрось живую, естественную короткую реплику "
-            "(1-2 предложения), как будто зовёшь присутствующих пойти поиграть на RPG-сервере Титан Фордж.]"
+            "[Системная подсказка: в голосовом канале тишина. Скажи короткую нейтральную реплику, "
+            "уместную в разговоре; не рекламируй продукты, серверы или услуги.]"
         )
         reply = self._ask_gemini(prompt)
         if reply:
@@ -658,7 +656,12 @@ class BotController:
         loop = self._discord_loop
         if client is None or loop is None or not loop.is_running() or not text.strip():
             return
-        ch_id = self.current_channel_id or int(self.cfg.target_channel_id)
+        configured_id = self.cfg.target_channel_id.strip()
+        target_id = int(configured_id) if configured_id.isdecimal() else None
+        ch_id = self.current_channel_id or target_id
+        if ch_id is None:
+            logger.warning("Не отправляю сообщение: голосовой канал ещё не выбран.")
+            return
 
         async def _send() -> None:
             ch = client.get_channel(ch_id) or await client.fetch_channel(ch_id)
@@ -745,7 +748,7 @@ class BotController:
         self._discord_loop = loop
         controller = self
 
-        class TitanForgeVoiceSelfBot(discord.Client):
+        class VoiceChatSelfBot(discord.Client):
             async def on_ready(self) -> None:
                 controller.discord_user_name = str(self.user)
                 controller.discord_user_id = self.user.id if self.user else None
@@ -792,7 +795,9 @@ class BotController:
                             asyncio.create_task(controller._auto_rejoin_after(4.0))
                     return
 
-                active_id = controller.current_channel_id or int(controller.cfg.target_channel_id)
+                configured_id = controller.cfg.target_channel_id.strip()
+                target_id = int(configured_id) if configured_id.isdecimal() else None
+                active_id = controller.current_channel_id or target_id
                 if (before.channel and before.channel.id == active_id) or (after.channel and after.channel.id == active_id):
                     ch = after.channel if (after.channel and after.channel.id == active_id) else before.channel
                     if isinstance(ch, discord.VoiceChannel):
@@ -804,6 +809,7 @@ class BotController:
                     and controller.vc_connected
                     and not member.bot
                     and after.channel is not None
+                    and active_id is not None
                     and after.channel.id == active_id
                     and (before.channel is None or before.channel.id != active_id)
                 ):
@@ -822,8 +828,9 @@ class BotController:
                     return
                 if message.author.bot or (self.user and message.author.id == self.user.id):
                     return
-                target_id = int(controller.cfg.target_channel_id)
-                allowed_channels = {target_id}
+                configured_id = controller.cfg.target_channel_id.strip()
+                target_id = int(configured_id) if configured_id.isdecimal() else None
+                allowed_channels = {target_id} if target_id is not None else set()
                 if controller.current_channel_id is not None:
                     allowed_channels.add(controller.current_channel_id)
                 if message.channel.id not in allowed_channels:
@@ -843,7 +850,7 @@ class BotController:
                     daemon=True,
                 ).start()
 
-        client = TitanForgeVoiceSelfBot()
+        client = VoiceChatSelfBot()
         self._discord_client = client
         try:
             loop.run_until_complete(client.start(self.user_token))

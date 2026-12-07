@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AnimeVoiceBot — Админ-панель</title>
+  <title>AnimeVoiceBot — Панель управления</title>
   <style>
     :root {
       --bg: #0b0e14;
@@ -132,7 +132,7 @@
     <div class="brand">
       <div id="statusDot" class="dot"></div>
       <div>
-        <h1>AnimeVoiceBot — Discord Selfbot & Уши</h1>
+        <h1>AnimeVoiceBot — голосовой ассистент</h1>
         <div class="sub" id="statusSub">Подключение к панели...</div>
       </div>
     </div>
@@ -231,7 +231,7 @@
     <!-- Right column: Persona, Channel, Promo & DM Ledger -->
     <div style="display:flex; flex-direction:column; gap:16px;">
       <div class="card">
-        <h2>Образ, Канал и Реклама TitanForge</h2>
+        <h2>Персона, Канал и Поведение</h2>
         <div class="row">
           <div class="field">
             <label>ID Голосового канала</label>
@@ -245,8 +245,8 @@
         <div class="field">
           <label>Характер / Персона</label>
           <select id="personaMode" onchange="onPresetChange()">
-            <option value="anime_girl">Живая аниме-тян (геймерша)</option>
-            <option value="raiden">Райден Сёгун (Эи)</option>
+            <option value="anime_girl">Дружелюбная аниме-персона</option>
+            <option value="raiden">Спокойная фэнтези-персона</option>
             <option value="custom">Свой кастомный промпт</option>
           </select>
         </div>
@@ -265,7 +265,7 @@
           </div>
         </div>
         <div class="toggle"><span>Отвечать голосом на чат войса</span><input type="checkbox" id="replyChat" /></div>
-        <div class="toggle"><span>Авто-промо TitanForge в тишине</span><input type="checkbox" id="promoEnabled" /></div>
+        <div class="toggle"><span>Нейтральные реплики в тишине</span><input type="checkbox" id="promoEnabled" /></div>
         <div class="toggle"><span>Здороваться при входе в канал</span><input type="checkbox" id="greetJoin" /></div>
         <div class="toggle"><span>Кидать ссылку в ЛС («как зайти»)</span><input type="checkbox" id="autoDm" /></div>
         <button class="primary" onclick="saveSettingsForm()">Сохранить настройки</button>

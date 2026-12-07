@@ -19,17 +19,23 @@ BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env", override=True)
 
 
-def _parse_bool(val: str, default: bool = True) -> bool:
+def _parse_bool(val: str, default: bool = False) -> bool:
     return val.strip().lower() in {"1", "true", "yes", "on"} if val else default
 
 
 def main() -> None:
     speaker = os.getenv("TTS_SPEAKER", "kseniya").strip()
     sr = int(os.getenv("TTS_SAMPLE_RATE", "48000"))
-    rvc_enabled = _parse_bool(os.getenv("RVC_ENABLED", "true"))
-    rvc_rel = os.getenv("RVC_MODEL_PATH", r"models\rvc\raiden_en\Voices\RaidenShogun\RaidenShogun.pth").strip()
-    rvc_pth = Path(rvc_rel) if Path(rvc_rel).is_absolute() else (BASE_DIR / rvc_rel)
-    idx_rel = os.getenv("RVC_INDEX_PATH", r"models\rvc\raiden_en\Voices\RaidenShogun\RaidenShogun.index").strip()
+    rvc_enabled = _parse_bool(os.getenv("RVC_ENABLED", "false"))
+    rvc_rel = os.getenv("RVC_MODEL_PATH", "").strip()
+    rvc_pth = None
+    if rvc_rel:
+        configured_path = Path(rvc_rel)
+        rvc_pth = configured_path if configured_path.is_absolute() else (BASE_DIR / configured_path)
+    if rvc_enabled and rvc_pth is None:
+        logger.warning("RVC_ENABLED задан без RVC_MODEL_PATH; RVC отключён.")
+        rvc_enabled = False
+    idx_rel = os.getenv("RVC_INDEX_PATH", "").strip()
     rvc_idx = (Path(idx_rel) if Path(idx_rel).is_absolute() else (BASE_DIR / idx_rel)) if idx_rel else None
     rvc_idx_rate = float(os.getenv("RVC_INDEX_RATE", "0.65"))
     rvc_pitch = float(os.getenv("RVC_PITCH", "2"))
@@ -47,15 +53,12 @@ def main() -> None:
         rvc_use_dml=rvc_dml,
     )
 
-    sample_text = (
-        "Привет. Наконец-то ты зашёл в голосовой канал. "
-        "Пойдём на Титан Фордж, я уже жду тебя."
-    )
+    sample_text = "Привет! Это тестовая фраза для проверки синтеза речи."
 
     t0 = time.perf_counter()
     audio = tts.synthesize(sample_text)
     dt = time.perf_counter() - t0
-    print(f"Сгенерировано английской моделью Райден за {dt:.2f} сек (длина: {len(audio) / sr:.2f} сек).")
+    print(f"Синтез завершён за {dt:.2f} сек (длина: {len(audio) / sr:.2f} сек).")
 
     out_wav = BASE_DIR / "last_test.wav"
     wavfile.write(str(out_wav), sr, (np.clip(audio, -1.0, 1.0) * 32767.0).astype(np.int16))
@@ -63,7 +66,7 @@ def main() -> None:
 
     sd.play(audio, samplerate=sr)
     sd.wait()
-    print("Готово! В .env можно подкрутить RVC_PITCH (1..4), RVC_INDEX_RATE (0.4..0.8) и TTS_SPEAKER (kseniya/baya).")
+    print("Готово! Параметры TTS и опционального RVC задаются в .env.")
 
 
 if __name__ == "__main__":
