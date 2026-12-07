@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AnimeVoiceBot — Админ-панель</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: #131924;
+      --panel-2: #192130;
+      --border: #263147;
+      --text: #e6edf7;
+      --muted: #8b9bb4;
+      --accent: #7c5cff;
+      --accent-2: #35c2ff;
+      --green: #22c55e;
+      --yellow: #eab308;
+      --red: #ef4444;
+      --pink: #ec4899;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #171e30 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px;
+      font-size: 14px;
+    }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px 18px; margin-bottom: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--red); box-shadow: 0 0 10px currentColor; }
+    .dot.ok { background: var(--green); color: var(--green); }
+    .dot.warn { background: var(--yellow); color: var(--yellow); }
+    .brand h1 { font-size: 18px; font-weight: 700; }
+    .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      padding: 8px 13px; border-radius: 9px; cursor: pointer; font-weight: 600; font-size: 13px;
+      transition: .15s ease;
+    }
+    button:hover { border-color: var(--accent-2); transform: translateY(-1px); }
+    button.primary { background: linear-gradient(135deg, var(--accent), #5b3df5); border-color: transparent; }
+    button.danger { background: rgba(239,68,68,.16); border-color: rgba(239,68,68,.45); color: #fca5a5; }
+    button.success { background: rgba(34,197,94,.16); border-color: rgba(34,197,94,.45); color: #86efac; }
+    button.warn { background: rgba(234,179,8,.16); border-color: rgba(234,179,8,.45); color: #fde047; }
+    button.small { padding: 5px 9px; font-size: 12px; }
+
+    .grid {
+      display: grid; grid-template-columns: 360px 1fr 380px; gap: 16px;
+    }
+    @media (max-width: 1280px) { .grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .card h2 {
+      font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .pill {
+      padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--accent-2);
+    }
+
+    .meter-box { background: var(--panel-2); border-radius: 10px; padding: 10px 12px; border: 1px solid var(--border); }
+    .meter-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .bar-wrap { position: relative; height: 12px; background: #0a0d12; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--green), var(--yellow), var(--red)); transition: width .08s linear; }
+    .bar-vad { background: linear-gradient(90deg, #3b82f6, var(--accent)); }
+    .thr-mark { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; box-shadow: 0 0 6px #fff; }
+    .barge-mark { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--pink); }
+
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+    input[type="text"], input[type="number"], select, textarea {
+      background: #0d1118; border: 1px solid var(--border); color: var(--text);
+      padding: 8px 10px; border-radius: 8px; font-size: 13px; width: 100%;
+    }
+    textarea { resize: vertical; min-height: 76px; font-family: inherit; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .toggle { display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; background: var(--panel-2); border-radius: 8px; border: 1px solid var(--border); }
+
+    .feed {
+      height: 410px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
+      padding-right: 4px;
+    }
+    .ev {
+      background: var(--panel-2); border-left: 3px solid var(--accent-2);
+      border-radius: 8px; padding: 8px 11px;
+    }
+    .ev.voice_in { border-left-color: var(--green); }
+    .ev.chat_in { border-left-color: var(--accent-2); }
+    .ev.voice_out { border-left-color: var(--accent); background: rgba(124,92,255,.10); }
+    .ev.dm_sent { border-left-color: var(--pink); background: rgba(236,72,153,.10); }
+    .ev.barge_in { border-left-color: var(--yellow); background: rgba(234,179,8,.10); }
+    .ev.promo { border-left-color: #a855f7; }
+    .ev-meta { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; margin-bottom: 3px; }
+    .ev-text { font-size: 13px; line-height: 1.4; }
+
+    .logs {
+      height: 240px; overflow-y: auto; background: #080a0f; border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px; font-family: Consolas, monospace; font-size: 11.5px; line-height: 1.45;
+    }
+    .log-line { white-space: pre-wrap; word-break: break-word; }
+    .log-WARNING { color: #fde047; }
+    .log-ERROR { color: #fca5a5; }
+    .log-INFO { color: #cbd5e1; }
+
+    .list { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; }
+    .member {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: var(--panel-2); padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border);
+    }
+    .member.talking { border-color: var(--green); box-shadow: 0 0 0 1px rgba(34,197,94,.25); }
+    .kv { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .stat { background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; padding: 8px; text-align: center; }
+    .stat b { display: block; font-size: 15px; color: var(--accent-2); }
+    .stat span { font-size: 11px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <div id="statusDot" class="dot"></div>
+      <div>
+        <h1>AnimeVoiceBot — Discord Selfbot & Уши</h1>
+        <div class="sub" id="statusSub">Подключение к панели...</div>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="primary" onclick="api('/api/action/start')">Запустить бота</button>
+      <button class="danger" onclick="api('/api/action/stop')">Стоп</button>
+      <button class="success" onclick="api('/api/action/join')">Зайти в войс</button>
+      <button onclick="api('/api/action/leave')">Выйти из войса</button>
+      <button class="warn" onclick="api('/api/action/interrupt')">Прервать речь</button>
+      <button onclick="api('/api/action/promo')">Сказать промо</button>
+      <button onclick="api('/api/action/clear')">Сбросить память</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- Left column: Ears + Members + Latencies -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div class="card">
+        <h2>Слух (Silero VAD + Перебивание) <span class="pill" id="botStatePill">—</span></h2>
+        <div class="meter-box">
+          <div class="meter-head"><span>Громкость RMS (порог бел. / перебив. розов.)</span><b id="rmsVal">0.0000</b></div>
+          <div class="bar-wrap">
+            <div class="bar-fill" id="rmsBar"></div>
+            <div class="thr-mark" id="rmsMark"></div>
+            <div class="barge-mark" id="bargeMark"></div>
+          </div>
+        </div>
+        <div class="meter-box">
+          <div class="meter-head"><span>Вероятность живой речи (Silero VAD)</span><b id="probVal">0.00</b></div>
+          <div class="bar-wrap">
+            <div class="bar-fill bar-vad" id="probBar"></div>
+            <div class="thr-mark" id="probMark"></div>
+          </div>
+        </div>
+        <div class="kv">
+          <div class="stat"><b id="latStt">0.0s</b><span>STT Whisper</span></div>
+          <div class="stat"><b id="latLlm">0.0s</b><span>Gemini LLM</span></div>
+          <div class="stat"><b id="latSil">0.0s</b><span>Silero</span></div>
+          <div class="stat"><b id="latRvc">0.0s</b><span>RVC DML</span></div>
+        </div>
+        <div class="sub" id="rxStats">RX: 0 пак. | Расшифр.: 0 | SSRC: 0</div>
+
+        <div class="toggle"><span>Слушать канал (Уши)</span><input type="checkbox" id="earsMutedInv" onchange="savePatch({ears_muted: !this.checked})" /></div>
+        <div class="toggle"><span>Говорить в канал (Голос)</span><input type="checkbox" id="speakMutedInv" onchange="savePatch({speak_muted: !this.checked})" /></div>
+        <div class="toggle"><span>Разрешить перебивать (Barge-in)</span><input type="checkbox" id="bargeEnabled" onchange="savePatch({barge_in_enabled: this.checked})" /></div>
+
+        <div class="field">
+          <label><span>Порог громкости речи (RMS)</span><b id="lblVadRms">0.008</b></label>
+          <input type="range" id="vadRms" min="0.002" max="0.06" step="0.001" oninput="lblVadRms.textContent=this.value" onchange="savePatch({vad_rms_threshold: parseFloat(this.value)})" />
+        </div>
+        <div class="field">
+          <label><span>Порог перебивания (RMS)</span><b id="lblBargeRms">0.015</b></label>
+          <input type="range" id="bargeRms" min="0.004" max="0.08" step="0.001" oninput="lblBargeRms.textContent=this.value" onchange="savePatch({barge_in_rms: parseFloat(this.value)})" />
+        </div>
+        <div class="row">
+          <div class="field">
+            <label><span>Пауза конца фразы (с)</span><b id="lblPause">1.05</b></label>
+            <input type="range" id="endPause" min="0.4" max="2.5" step="0.05" oninput="lblPause.textContent=this.value" onchange="savePatch({end_pause_sec: parseFloat(this.value)})" />
+          </div>
+          <div class="field">
+            <label><span>Silero VAD порог</span><b id="lblProb">0.45</b></label>
+            <input type="range" id="vadProb" min="0.15" max="0.9" step="0.05" oninput="lblProb.textContent=this.value" onchange="savePatch({vad_speech_prob: parseFloat(this.value)})" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Люди в голосовом канале <span class="pill" id="memberCount">0</span></h2>
+        <div class="list" id="membersList"></div>
+      </div>
+    </div>
+
+    <!-- Center column: Live Hearing / Chat / Speech Feed + Quick Actions + Logs -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div class="card">
+        <h2>Лента: Что слышит, видит в чате и отвечает <span class="pill" id="chanPill">Канал —</span></h2>
+        <div class="feed" id="eventFeed"></div>
+        <div class="row">
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="sayInput" placeholder="Сказать голосом в канал..." onkeydown="if(event.key==='Enter')sendSay()" />
+            <button class="primary" onclick="sendSay()">Сказать</button>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="chatInput" placeholder="Написать в чат войса..." onkeydown="if(event.key==='Enter')sendChat()" />
+            <button onclick="sendChat()">В чат</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Системные логи в реальном времени</h2>
+        <div class="logs" id="logsBox"></div>
+      </div>
+    </div>
+
+    <!-- Right column: Persona, Channel, Promo & DM Ledger -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div class="card">
+        <h2>Образ, Канал и Реклама TitanForge</h2>
+        <div class="row">
+          <div class="field">
+            <label>ID Голосового канала</label>
+            <input type="text" id="targetChannel" />
+          </div>
+          <div class="field">
+            <label>Инвайт в ЛС</label>
+            <input type="text" id="inviteLink" />
+          </div>
+        </div>
+        <div class="field">
+          <label>Характер / Персона</label>
+          <select id="personaMode" onchange="onPresetChange()">
+            <option value="anime_girl">Живая аниме-тян (геймерша)</option>
+            <option value="raiden">Райден Сёгун (Эи)</option>
+            <option value="custom">Свой кастомный промпт</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Системный промпт (для режима "Свой")</label>
+          <textarea id="customPrompt"></textarea>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label>Высота голоса RVC (semitones)</label>
+            <input type="number" id="rvcPitch" step="0.5" min="-12" max="12" />
+          </div>
+          <div class="field">
+            <label>Интервал промо (сек)</label>
+            <input type="number" id="promoInterval" step="10" min="30" max="3600" />
+          </div>
+        </div>
+        <div class="toggle"><span>Отвечать голосом на чат войса</span><input type="checkbox" id="replyChat" /></div>
+        <div class="toggle"><span>Авто-промо TitanForge в тишине</span><input type="checkbox" id="promoEnabled" /></div>
+        <div class="toggle"><span>Здороваться при входе в канал</span><input type="checkbox" id="greetJoin" /></div>
+        <div class="toggle"><span>Кидать ссылку в ЛС («как зайти»)</span><input type="checkbox" id="autoDm" /></div>
+        <button class="primary" onclick="saveSettingsForm()">Сохранить настройки</button>
+      </div>
+
+      <div class="card">
+        <h2>Отправленные инвайты в ЛС <span class="pill" id="dmCount">0</span></h2>
+        <div class="list" id="dmList"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let latestState = null;
+    let dirtyForm = false;
+
+    async function api(url, body = null) {
+      const opts = { method: "POST", headers: { "Content-Type": "application/json" } };
+      if (body !== null) opts.body = JSON.stringify(body);
+      await fetch(url, opts);
+    }
+
+    async function savePatch(patch) {
+      await api("/api/config", patch);
+    }
+
+    function sendSay() {
+      const inp = document.getElementById("sayInput");
+      if (!inp.value.trim()) return;
+      api("/api/action/say", { text: inp.value.trim() });
+      inp.value = "";
+    }
+
+    function sendChat() {
+      const inp = document.getElementById("chatInput");
+      if (!inp.value.trim()) return;
+      api("/api/action/chat", { text: inp.value.trim() });
+      inp.value = "";
+    }
+
+    function onPresetChange() {
+      const mode = document.getElementById("personaMode").value;
+      if (latestState && latestState.presets && latestState.presets[mode]) {
+        document.getElementById("customPrompt").value = latestState.presets[mode].prompt;
+      }
+      savePatch({ persona_mode: mode });
+    }
+
+    function saveSettingsForm() {
+      dirtyForm = false;
+      savePatch({
+        target_channel_id: document.getElementById("targetChannel").value.trim(),
+        invite_link: document.getElementById("inviteLink").value.trim(),
+        persona_mode: document.getElementById("personaMode").value,
+        custom_prompt: document.getElementById("customPrompt").value.trim(),
+        rvc_pitch: parseFloat(document.getElementById("rvcPitch").value || "0"),
+        promo_interval_sec: parseInt(document.getElementById("promoInterval").value || "180", 10),
+        reply_vc_text_chat: document.getElementById("replyChat").checked,
+        promo_enabled: document.getElementById("promoEnabled").checked,
+        greet_on_join: document.getElementById("greetJoin").checked,
+        auto_dm_invite: document.getElementById("autoDm").checked,
+      });
+    }
+
+    ["targetChannel","inviteLink","personaMode","customPrompt","rvcPitch","promoInterval"].forEach(id => {
+      document.getElementById(id).addEventListener("input", () => { dirtyForm = true; });
+    });
+
+    function esc(s) {
+      return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    }
+
+    function render(st) {
+      latestState = st;
+      const dot = document.getElementById("statusDot");
+      dot.className = "dot " + (st.vc_connected ? "ok" : (st.models_ready ? "warn" : ""));
+
+      const userStr = st.discord_user ? `Аккаунт: ${st.discord_user}` : (st.token_present ? "Discord не подключён" : "Нет USER_TOKEN!");
+      document.getElementById("statusSub").textContent = `${st.models_status} | ${userStr}`;
+      document.getElementById("botStatePill").textContent = st.bot_state;
+      document.getElementById("chanPill").textContent = st.vc_connected ? `${st.guild_name} / #${st.channel_name} (${st.current_channel_id || "—"})` : "Вне канала";
+
+      const cfg = st.config;
+      const rms = st.ears.global_rms || 0;
+      const prob = st.ears.global_prob || 0;
+      document.getElementById("rmsVal").textContent = rms.toFixed(4);
+      document.getElementById("probVal").textContent = prob.toFixed(2);
+      document.getElementById("rmsBar").style.width = Math.min(100, (rms / 0.06) * 100) + "%";
+      document.getElementById("rmsMark").style.left = Math.min(100, (cfg.vad_rms_threshold / 0.06) * 100) + "%";
+      document.getElementById("bargeMark").style.left = Math.min(100, (cfg.barge_in_rms / 0.06) * 100) + "%";
+      document.getElementById("probBar").style.width = Math.min(100, prob * 100) + "%";
+      document.getElementById("probMark").style.left = Math.min(100, cfg.vad_speech_prob * 100) + "%";
+
+      document.getElementById("latStt").textContent = (st.latencies.stt || 0).toFixed(2) + "s";
+      document.getElementById("latLlm").textContent = (st.latencies.llm || 0).toFixed(2) + "s";
+      document.getElementById("latSil").textContent = (st.latencies.silero || 0).toFixed(2) + "s";
+      document.getElementById("latRvc").textContent = (st.latencies.rvc || 0).toFixed(2) + "s";
+      document.getElementById("rxStats").textContent = `RX: ${st.rx.packets_rx} пак. | Декод.: ${st.rx.packets_decoded} | SSRC: ${st.rx.ssrc_count} | DAVE err: ${st.rx.dave_errors}`;
+
+      // Sync sliders / toggles when not actively edited
+      document.getElementById("earsMutedInv").checked = !cfg.ears_muted;
+      document.getElementById("speakMutedInv").checked = !cfg.speak_muted;
+      document.getElementById("bargeEnabled").checked = !!cfg.barge_in_enabled;
+      document.getElementById("vadRms").value = cfg.vad_rms_threshold;
+      document.getElementById("lblVadRms").textContent = cfg.vad_rms_threshold;
+      document.getElementById("bargeRms").value = cfg.barge_in_rms;
+      document.getElementById("lblBargeRms").textContent = cfg.barge_in_rms;
+      document.getElementById("endPause").value = cfg.end_pause_sec;
+      document.getElementById("lblPause").textContent = cfg.end_pause_sec;
+      document.getElementById("vadProb").value = cfg.vad_speech_prob;
+      document.getElementById("lblProb").textContent = cfg.vad_speech_prob;
+
+      if (!dirtyForm) {
+        document.getElementById("targetChannel").value = cfg.target_channel_id;
+        document.getElementById("inviteLink").value = cfg.invite_link;
+        document.getElementById("personaMode").value = cfg.persona_mode;
+        document.getElementById("customPrompt").value = cfg.custom_prompt;
+        document.getElementById("rvcPitch").value = cfg.rvc_pitch;
+        document.getElementById("promoInterval").value = cfg.promo_interval_sec;
+        document.getElementById("replyChat").checked = !!cfg.reply_vc_text_chat;
+        document.getElementById("promoEnabled").checked = !!cfg.promo_enabled;
+        document.getElementById("greetJoin").checked = !!cfg.greet_on_join;
+        document.getElementById("autoDm").checked = !!cfg.auto_dm_invite;
+      }
+
+      // Members
+      const members = st.vc_members || [];
+      document.getElementById("memberCount").textContent = members.length;
+      const earUsers = st.ears.users || {};
+      document.getElementById("membersList").innerHTML = members.map(m => {
+        const u = earUsers[m.user_id];
+        const talking = u && u.in_speech;
+        const uRms = u ? u.rms.toFixed(3) : "0.000";
+        return `<div class="member ${talking ? "talking" : ""}">
+          <div><b>${esc(m.name)}</b> <span class="sub">${m.muted ? "🔇" : "🎙️"} rms:${uRms}</span></div>
+          <button class="small" onclick='api("/api/action/dm",{user_id:${JSON.stringify(m.user_id)},name:${JSON.stringify(m.name)}})'>Кинуть ЛС</button>
+        </div>`;
+      }).join("") || '<div class="sub">Нет участников или бот не в войсе</div>';
+
+      // Events feed
+      const feed = document.getElementById("eventFeed");
+      const nearBottom = feed.scrollTop + feed.clientHeight >= feed.scrollHeight - 40;
+      const labels = {
+        voice_in: "🎙️ Голос", chat_in: "💬 Чат войса", voice_out: "🔊 Ответ бота",
+        dm_sent: "✉️ Отправлено в ЛС", barge_in: "⚡ Перебивание", promo: "📢 Промо", system: "⚙️ Система"
+      };
+      feed.innerHTML = (st.events || []).map(ev => `<div class="ev ${esc(ev.kind)}">
+        <div class="ev-meta"><span>${labels[ev.kind] || ev.kind} · <b>${esc(ev.author)}</b></span><span>${esc(ev.ts)}</span></div>
+        <div class="ev-text">${esc(ev.text)}</div>
+      </div>`).join("");
+      if (nearBottom) feed.scrollTop = feed.scrollHeight;
+
+      // DM Ledger
+      const dms = st.dm_sent || [];
+      document.getElementById("dmCount").textContent = dms.length;
+      document.getElementById("dmList").innerHTML = dms.slice().reverse().map(d => `<div class="member">
+        <div><b>${esc(d.username)}</b><div class="sub">${esc(d.ts)} · ${esc(d.reason)}</div></div>
+        <span class="pill">Отправлено</span>
+      </div>`).join("") || '<div class="sub">Пока никому не отправлялось</div>';
+
+      // Logs
+      const logsBox = document.getElementById("logsBox");
+      const logBottom = logsBox.scrollTop + logsBox.clientHeight >= logsBox.scrollHeight - 40;
+      logsBox.innerHTML = (st.logs || []).map(l =>
+        `<div class="log-line log-${esc(l.level)}">[${esc(l.ts)}] [${esc(l.logger)}] ${esc(l.msg)}</div>`
+      ).join("");
+      if (logBottom) logsBox.scrollTop = logsBox.scrollHeight;
+    }
+
+    function connectWS() {
+      const proto = location.protocol === "https:" ? "wss:" : "ws:";
+      const ws = new WebSocket(`${proto}//${location.host}/ws`);
+      ws.onmessage = (e) => render(JSON.parse(e.data));
+      ws.onclose = () => setTimeout(connectWS, 1500);
+    }
+    connectWS();
+  </script>
+</body>
+</html>

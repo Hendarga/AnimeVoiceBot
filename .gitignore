@@ -1,0 +1,30 @@
+# Секреты и локальные конфиги
+.env
+.env.*
+!.env.example
+runtime_config.json
+
+# Виртуальные окружения и кэш Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Скачиваемые нейросети и сгенерированные веса (качаются через setup_models.py)
+models/
+*.pth
+*.pt
+*.onnx
+*.index
+*.zip
+
+# Тестовые аудио и логи
+*.wav
+*.mp3
+*.log
+
+# Системные файлы
+.DS_Store
+Thumbs.db
